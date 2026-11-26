@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+build/
+dist/
+*.egg-info/
+.venv/
+results/logs/*.jsonl
+results/logs/*.out
+results/logs/agent.log
+!results/logs/.gitkeep
+!results/summary.md
+!results/summary.csv
+*.o
+*.bpf.o
+*.skel.h

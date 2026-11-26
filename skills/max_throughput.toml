@@ -1,0 +1,19 @@
+# 吞吐场景：长 slice，减少上下文切换
+[skill]
+name = "max_throughput"
+description = "加载 scx_agent 吞吐配置，运行吞吐基准"
+
+[[skill.steps]]
+tool = "scx.load"
+[skill.steps.args]
+name = "scx_agent"
+args = ["--slice-us", "6000"]
+
+[[skill.steps]]
+tool = "bench.run"
+[skill.steps.args]
+name = "throughput"
+duration = "{{duration}}"
+
+[[skill.steps]]
+tool = "scx.unload"

@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "schedagent"
+version = "0.1.0"
+description = "自适应资源管控 Agent：面向 openEuler 的 workload 感知 + sched_ext/scx 调度闭环"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "GPL-2.0-only" }
+authors = [{ name = "schedagent contributors" }]
+dependencies = []
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.6"]
+dev = ["pytest>=7"]
+
+[project.scripts]
+schedagent = "schedagent.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["schedagent*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

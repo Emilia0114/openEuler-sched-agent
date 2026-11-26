@@ -1,0 +1,7 @@
+after_iterations,after_max_ms,after_ops_per_sec,after_p50_ms,after_p90_ms,after_p99_ms,after_samples,before_iterations,before_max_ms,before_ops_per_sec,before_p50_ms,before_p90_ms,before_p99_ms,before_samples,bench,class,kept,p99_improve_pct,profile,score_after,score_before,throughput_improve_pct
+,0.1257,,0.0603,0.0622,0.0748,4032,,5.7631,,0.0584,1.6277,1.699,4032,latency,latency_sensitive,True,95.6,scx_agent,-0.0748,-1.699,
+,0.3819,,0.0601,0.0648,0.0994,4032,,2.3214,,0.0588,1.3479,1.3541,4032,latency,latency_sensitive,True,92.66,scx_agent,-0.0994,-1.3541,
+,0.1153,,0.0605,0.0617,0.0752,4032,,2.2908,,0.0589,1.9414,1.943,4032,latency,latency_sensitive,True,96.13,scx_agent,-0.0752,-1.943,
+112300000,,5609910.65,,,,,110800000,,5535317.56,,,,,throughput,throughput_bound,False,,scx_agent,5609910.65,5535317.56,1.35
+111440000,,5567453.94,,,,,111580000,,5573733.02,,,,,throughput,throughput_bound,False,,scx_agent,5567453.94,5573733.02,-0.11
+111000000,,5544897.8,,,,,111700000,,5579555.05,,,,,throughput,throughput_bound,False,,scx_agent,5544897.8,5579555.05,-0.62

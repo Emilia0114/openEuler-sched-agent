@@ -1,0 +1,49 @@
+# schedagent 配置。用法： python3 -m schedagent run --config configs/agent.toml
+[agent]
+# 目标 workload 的 cgroup；留空表示对全系统任务生效（不推荐，噪声大）
+target_cgroup = ""
+# 单次测量窗口（秒）
+window_sec = 12.0
+# 采样间隔（秒）
+interval_sec = 1.0
+# 闭环迭代次数（1 = 基线 -> 决策 -> 应用 -> 测量 -> 保留/回滚）
+max_iterations = 1
+# 判定「有提升」的相对阈值
+improvement_threshold = 0.05
+# 应用策略后的稳定时间
+settle_sec = 1.5
+# scx 调度器可执行文件目录
+scx_bin_dir = "build/scx"
+# 日志与结果
+log_dir = "results/logs"
+result_dir = "results"
+# 基准 workload（latency / throughput，留空则只做感知闭环不做基准）
+bench = "latency"
+bench_duration_sec = 20.0
+# latency 基准的后台压力进程数（0=自动取 CPU 数）；4 个可制造稳定竞争
+bench_hogs = 4
+# 吞吐基准的 worker 数
+bench_workers = 2
+
+# workload 分类 -> 策略档案
+[routing]
+latency_sensitive = "latency"
+throughput_bound = "throughput"
+io_bound = "io"
+mixed = "balanced"
+idle = "baseline"
+
+# 以下为策略参数覆盖（留空则使用代码内置默认值）
+[profiles.latency]
+scheduler = "scx_agent"
+args = ["--slice-us", "800", "--boost"]
+task_nice = -10
+task_comm = "latprobe"
+
+[profiles.throughput]
+scheduler = "scx_agent"
+args = ["--slice-us", "6000"]
+
+[profiles.balanced]
+scheduler = "scx_agent"
+args = ["--slice-us", "3000"]

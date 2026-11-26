@@ -1,0 +1,9 @@
+本工程整体采用 GPL-2.0-only 许可证。
+
+原因：scx/scx_agent.bpf.c 与 scx/scx_agent.c 基于 Linux 内核
+tools/sched_ext 中的示例调度器（GPL-2.0）改写，且 sched_ext BPF 程序
+本身需要以 GPL 兼容许可证声明才能使用内核 BPF 辅助函数。
+
+GPL-2.0 全文：https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
+
+Copyright (c) 2026 schedagent contributors

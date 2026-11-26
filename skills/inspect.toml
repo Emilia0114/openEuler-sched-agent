@@ -1,0 +1,17 @@
+# 巡检：环境 + 一次快照 + 分类结果（不修改任何系统状态）
+[skill]
+name = "inspect"
+description = "检查 sched_ext 环境、采集快照并对当前 workload 分类"
+
+[[skill.steps]]
+tool = "system.status"
+
+[[skill.steps]]
+tool = "sensor.snapshot"
+[skill.steps.args]
+target_cgroup = "{{cgroup}}"
+
+[[skill.steps]]
+tool = "workload.classify"
+[skill.steps.args]
+target_cgroup = "{{cgroup}}"
