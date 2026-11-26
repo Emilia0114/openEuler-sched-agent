@@ -5,7 +5,7 @@
 ## 0. 获取代码
 
 ```bash
-git clone https://github.com/<your-account>/openeuler-sched-agent.git
+git clone https://github.com/Emilia0114/openeuler-sched-agent.git
 cd project3328599-427026
 ```
 
