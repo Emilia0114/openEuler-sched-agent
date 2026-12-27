@@ -2,6 +2,7 @@ import unittest
 
 from schedagent.extensions.hooks import NetPolicyHook, SecPolicyHook, extension_status
 from schedagent.sensors.cgroup import Cgroup
+from schedagent.sensors.ebpf import EbpfSchedSensor
 from schedagent.tools import registry
 
 
@@ -34,6 +35,11 @@ class TestExtensionTools(unittest.TestCase):
         self.assertEqual(NetPolicyHook.ACTIONS["throttle"], 2)
         self.assertEqual(NetPolicyHook.ACTIONS["monitor"], 0)
         self.assertTrue(SecPolicyHook.name)
+
+    def test_ebpf_sensor_status_shape(self):
+        st = EbpfSchedSensor().status()
+        self.assertIn("running", st)
+        self.assertIn("socket", st)
 
 
 class TestCgroupResourceApi(unittest.TestCase):

@@ -53,4 +53,4 @@ if [[ ${REBOOT:-0} == 1 ]]; then
   reboot
 fi
 
-echo "完成。验证： uname -r; grep CONFIG_SCHED_CLASS_EXT /boot/config-\$(uname -r); ls /sys/sched_ext"
+echo "完成。验证： uname -r; grep CONFIG_SCHED_CLASS_EXT /boot/config-\$(uname -r); ls /sys/kernel/sched_ext"

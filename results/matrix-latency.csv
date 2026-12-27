@@ -1,0 +1,19 @@
+bench,config,duration_sec,hogs,max_ms,mean_ms,p50_ms,p90_ms,p99_ms,period_ms,probe_nice,rep,samples,scheduler,scx_args,workers
+latency,cfs_baseline,12.0,4,1.5802,0.5714,0.0601,1.2992,1.3087,10.0,0,1,1216,none,,1
+latency,cfs_baseline,12.0,4,62.3226,5.5101,3.3253,13.3191,15.3287,10.0,0,2,1216,none,,1
+latency,cfs_baseline,12.0,4,60.3535,7.8619,7.3466,16.3461,19.3491,10.0,0,3,1216,none,,1
+latency,cfs_nice_only,12.0,4,1.5189,0.3679,0.0591,1.4636,1.4732,10.0,-10,1,1216,none,,1
+latency,cfs_nice_only,12.0,4,52.895,6.3874,4.2987,16.2827,19.3346,10.0,-10,2,1216,none,,1
+latency,cfs_nice_only,12.0,4,36.5427,9.0193,8.4847,17.4762,19.4875,10.0,-10,3,1216,none,,1
+latency,scx_simple,12.0,4,41.4562,5.9551,5.441,11.4441,16.4449,10.0,0,1,1216,scx_simple,,1
+latency,scx_simple,12.0,4,62.4637,1.5988,0.0616,6.1309,14.5394,10.0,0,2,1216,scx_simple,,1
+latency,scx_simple,12.0,4,0.2798,0.0633,0.0617,0.0643,0.0912,10.0,0,3,1216,scx_simple,,1
+latency,scx_qmap,12.0,4,56.966,8.9088,8.427,17.4117,19.4189,10.0,0,1,1216,scx_qmap,,1
+latency,scx_qmap,12.0,4,17.5187,0.9151,0.062,3.5617,10.4906,10.0,0,2,1216,scx_qmap,,1
+latency,scx_qmap,12.0,4,0.4515,0.0629,0.0614,0.0633,0.0946,10.0,0,3,1216,scx_qmap,,1
+latency,scx_agent_auto,12.0,4,0.4288,0.0638,0.0617,0.0675,0.1007,10.0,0,1,1216,scx_agent,--slice-us 800 --auto-boost,1
+latency,scx_agent_auto,12.0,4,1.5106,0.5699,0.0741,1.3906,1.4089,10.0,0,2,1216,scx_agent,--slice-us 800 --auto-boost,1
+latency,scx_agent_auto,12.0,4,2.3971,0.7261,0.3928,1.3996,1.6478,10.0,0,3,1216,scx_agent,--slice-us 800 --auto-boost,1
+latency,scx_agent_boost,12.0,4,0.3569,0.0858,0.0834,0.0974,0.1172,10.0,-10,1,1216,scx_agent,--slice-us 800 --boost --auto-boost,1
+latency,scx_agent_boost,12.0,4,2.8825,0.7291,0.1223,1.5641,1.6815,10.0,-10,2,1216,scx_agent,--slice-us 800 --boost --auto-boost,1
+latency,scx_agent_boost,12.0,4,8.2931,0.5643,0.2723,1.2957,2.2101,10.0,-10,3,1216,scx_agent,--slice-us 800 --boost --auto-boost,1

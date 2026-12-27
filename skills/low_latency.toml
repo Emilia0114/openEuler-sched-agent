@@ -1,4 +1,4 @@
-# 低延迟场景：切到短 slice + 高优先级队列，然后用 latency 基准验证
+# 低延迟场景：切到短 slice + 自动/静态高优先级队列，然后用 latency 基准验证
 [skill]
 name = "low_latency"
 description = "加载 scx_agent 低延迟配置，运行延迟基准验证后再卸载"
@@ -7,13 +7,13 @@ description = "加载 scx_agent 低延迟配置，运行延迟基准验证后再
 tool = "scx.load"
 [skill.steps.args]
 name = "scx_agent"
-args = ["--slice-us", "800", "--boost"]
+args = ["--slice-us", "800", "--boost", "--auto-boost"]
 
 [[skill.steps]]
 tool = "bench.run"
 [skill.steps.args]
 name = "latency"
-duration = "{{duration}}"
+duration = "{{duration|10}}"
 
 [[skill.steps]]
 tool = "scx.unload"

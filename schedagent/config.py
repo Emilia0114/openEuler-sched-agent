@@ -8,7 +8,7 @@ from typing import Any
 
 try:  # Python >= 3.11
     import tomllib
-except ModuleNotFoundError:  # pragma: no cover - Python 3.9/3.10
+except ModuleNotFoundError:  # pragma: no cover - Python < 3.11
     tomllib = None  # type: ignore[assignment]
 
 
@@ -21,17 +21,26 @@ class AgentConfig:
     max_iterations: int = 3
     improvement_threshold: float = 0.05
     settle_sec: float = 1.5
+    keep_best: bool = False
+    dry_run: bool = False
+    # 决策脑
+    planner: str = "rule"  # rule / bandit / llm
+    bandit_state_path: str = "results/bandit_state.json"
     # 后端
     scx_bin_dir: str = "build/scx"
     allow_fallback: bool = True
     enable_ebpf: bool = False
+    # 多资源联合管控 cgroup（可选）
+    net_cgroup: str = ""
+    mem_cgroup: str = ""
+    io_cgroup: str = ""
     # 日志与结果
     log_dir: str = "results/logs"
     result_dir: str = "results"
     # 基准
     bench: str = ""
     bench_duration_sec: float = 20.0
-    bench_hogs: int = 0        # latency 基准的 CPU 压力进程数，0=自动(等于 CPU 数)
+    bench_hogs: int = 0        # latency/mixed 基准的后台压力进程数，0=自动(等于 CPU 数)
     bench_workers: int = 1
     # 其他
     profiles: dict[str, dict[str, Any]] = field(default_factory=dict)
@@ -44,7 +53,7 @@ DEFAULT_ROUTING = {
     "throughput_bound": "throughput",
     "io_bound": "io",
     "mixed": "balanced",
-    "idle": "idle",
+    "idle": "baseline",
 }
 
 
@@ -77,9 +86,16 @@ def load_config(path: str | None = None) -> AgentConfig:
         "max_iterations",
         "improvement_threshold",
         "settle_sec",
+        "keep_best",
+        "dry_run",
+        "planner",
+        "bandit_state_path",
         "scx_bin_dir",
         "allow_fallback",
         "enable_ebpf",
+        "net_cgroup",
+        "mem_cgroup",
+        "io_cgroup",
         "log_dir",
         "result_dir",
         "bench",

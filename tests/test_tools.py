@@ -11,7 +11,15 @@ from schedagent.tools.skills import load_skills, run_skill
 
 class TestTools(unittest.TestCase):
     def test_registry_has_core_tools(self):
-        for name in ("system.status", "sensor.snapshot", "scx.list", "bench.run", "profile.list"):
+        for name in (
+            "system.status",
+            "sensor.snapshot",
+            "scx.list",
+            "bench.run",
+            "profile.list",
+            "ebpf.sched_lat",
+            "planner.explain",
+        ):
             self.assertIn(name, registry)
 
     def test_system_status_runs(self):
@@ -39,11 +47,23 @@ class TestSkills(unittest.TestCase):
         self.assertEqual(results[0]["tool"], "system.status")
         self.assertEqual(results[1]["args"]["target_cgroup"], "/demo")
 
+        # 省略参数时应解析默认占位值 {{cgroup|}} -> ""
+        results_default = run_skill(skills["inspect"], {}, dry_run=True)
+        self.assertEqual(results_default[1]["args"]["target_cgroup"], "")
+        self.assertIn("low_latency", skills)
+        lat_default = run_skill(skills["low_latency"], {}, dry_run=True)
+        self.assertEqual(lat_default[1]["args"]["duration"], "10")
+
 
 class TestScore(unittest.TestCase):
     def test_latency_score(self):
         score, higher_better = score_of({"bench": "latency", "p99_ms": 2.0})
         self.assertEqual(score, -2.0)
+        self.assertTrue(higher_better)
+
+    def test_mixed_score(self):
+        score, higher_better = score_of({"bench": "mixed", "p99_ms": 3.5})
+        self.assertEqual(score, -3.5)
         self.assertTrue(higher_better)
 
     def test_throughput_score(self):

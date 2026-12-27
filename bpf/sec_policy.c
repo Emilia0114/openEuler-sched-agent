@@ -20,6 +20,7 @@
 #include <unistd.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/sysmacros.h>
 #include <sys/un.h>
 
 #include <bpf/bpf.h>
@@ -78,7 +79,8 @@ static int set_policy(int fd, struct sec_policy_bpf *skel, const char *path,
 		return 0;
 	}
 	cfg.inode = (__u64)st.st_ino;
-	cfg.dev = (__u32)st.st_dev;
+	/* 内核 inode->i_sb->s_dev 为 MKDEV(major, minor) = (major << 20) | minor */
+	cfg.dev = ((__u32)major(st.st_dev) << 20) | (__u32)minor(st.st_dev);
 
 	if (cgroup_path && strcmp(cgroup_path, "-") != 0) {
 		struct stat cst;
@@ -140,7 +142,6 @@ static int handle_line(char *line, int fd, struct sec_policy_bpf *skel)
 int main(int argc, char **argv)
 {
 	struct sec_policy_bpf *skel = NULL;
-	struct bpf_link *link = NULL;
 	int srv = -1, rc = 1;
 	struct sockaddr_un addr;
 	struct sigaction sa;
@@ -215,8 +216,6 @@ out:
 	if (srv >= 0)
 		close(srv);
 	unlink(sock_path);
-	if (link)
-		bpf_link__destroy(link);
 	if (skel)
 		sec_policy_bpf__destroy(skel);
 	return rc;

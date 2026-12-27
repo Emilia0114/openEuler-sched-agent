@@ -1,10 +1,13 @@
 # 实验结果汇总
 
-| bench | class | profile | kept | before | after | 变化 |
-|---|---|---|---|---|---|---|
-| latency | latency_sensitive | scx_agent | True | -1.699 | -0.0748 | p99 +95.60% |
-| latency | latency_sensitive | scx_agent | True | -1.3541 | -0.0994 | p99 +92.66% |
-| latency | latency_sensitive | scx_agent | True | -1.943 | -0.0752 | p99 +96.13% |
-| throughput | throughput_bound | scx_agent | False | 5535317.56 | 5609910.65 | 吞吐 +1.35% |
-| throughput | throughput_bound | scx_agent | False | 5573733.02 | 5567453.94 | 吞吐 -0.11% |
-| throughput | throughput_bound | scx_agent | False | 5579555.05 | 5544897.8 | 吞吐 -0.62% |
+| bench | class | profile | scheduler | kept | before | after | 变化 |
+|---|---|---|---|---|---|---|---|
+| latency | latency_sensitive | latency | scx_agent | True | -2.1672 | -0.0732 | p99 +96.62% |
+| latency | latency_sensitive | latency | scx_agent | True | -1.8784 | -0.0933 | p99 +95.03% |
+| latency | latency_sensitive | latency | scx_agent | True | -1.5979 | -0.0871 | p99 +94.55% |
+| mixed | latency_sensitive | latency | scx_agent | True | -6.8863 | -3.8655 | p99 +43.87% |
+| mixed | latency_sensitive | latency | scx_agent | True | -7.4416 | -4.4711 | p99 +39.92% |
+| mixed | latency_sensitive | latency | scx_agent | True | -7.4512 | -4.0418 | p99 +45.76% |
+| throughput | throughput_bound | throughput | scx_agent | False | 5546933.81 | 5609998.22 | 吞吐 +1.14% |
+| throughput | throughput_bound | throughput | scx_agent | False | 5586279.62 | 5567441.86 | 吞吐 -0.34% |
+| throughput | throughput_bound | throughput | scx_agent | False | 5568284.53 | 5584645.94 | 吞吐 +0.29% |

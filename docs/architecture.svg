@@ -1,0 +1,127 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="580" viewBox="0 0 980 580">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#059669"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f8fafc"/>
+      <stop offset="100%" stop-color="#f1f5f9"/>
+    </linearGradient>
+    <style>
+      .t { font-family: "DejaVu Sans","PingFang SC","Microsoft YaHei",sans-serif; fill: #0f172a; }
+      .sub { font-family: "DejaVu Sans","PingFang SC","Microsoft YaHei",sans-serif; fill: #475569; font-size: 11px; }
+      .hdr { font-family: "DejaVu Sans","PingFang SC","Microsoft YaHei",sans-serif; fill: #0f172a; font-size: 13px; font-weight: 700; }
+      .tag { font-family: "DejaVu Sans","PingFang SC","Microsoft YaHei",sans-serif; fill: #ffffff; font-size: 11px; font-weight: 700; }
+    </style>
+  </defs>
+
+  <rect width="980" height="580" rx="12" fill="url(#bg)" stroke="#cbd5e1"/>
+  <text x="490" y="34" text-anchor="middle" class="t" font-size="19" font-weight="700">openEuler-sched-agent 自适应资源管控 Agent 架构</text>
+  <text x="490" y="54" text-anchor="middle" class="sub">用户态 Agent（Python 3.11 零运行时依赖） + 近内核 eBPF / sched_ext 协同闭环 · openEuler 24.03 LTS SP3 (6.6.0-scx)</text>
+
+  <!-- User-space zone -->
+  <rect x="28" y="74" width="924" height="316" rx="10" fill="#ffffff" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="6,4"/>
+  <rect x="44" y="64" width="160" height="20" rx="4" fill="#2563eb"/>
+  <text x="124" y="78" text-anchor="middle" class="tag">用户态 Agent 控制面</text>
+
+  <!-- Tool / Skill Layer (top bar) -->
+  <rect x="52" y="96" width="876" height="46" rx="7" fill="#eff6ff" stroke="#93c5fd"/>
+  <text x="72" y="116" class="hdr" fill="#1d4ed8">标准接口层  Tool / Skill Registry</text>
+  <text x="72" y="133" class="sub">JSON-Schema Tool（system / sensor / ebpf / scx / cgroup / net / sec / planner / bench） · TOML Skill 编排（inspect / low_latency / max_throughput） · CLI &amp; LLM Function Calling</text>
+
+  <!-- Row 1: Sensors -> Features/Classifier -> Brain/Planner -> Router/Profile -->
+  <!-- Sensors -->
+  <rect x="52" y="164" width="194" height="104" rx="8" fill="#f0f9ff" stroke="#0284c7" stroke-width="1.5"/>
+  <text x="149" y="186" text-anchor="middle" class="hdr">1. 感知层 Sensors</text>
+  <text x="68" y="208" class="sub">• /proc/stat, schedstat, status</text>
+  <text x="68" y="226" class="sub">• cgroup v1/v2 资源与内存采样</text>
+  <text x="68" y="244" class="sub">• eBPF sched_lat 唤醒直方图</text>
+  <text x="68" y="260" class="sub">• eBPF cgroup_skb 端口统计</text>
+
+  <!-- Features & Classifier -->
+  <rect x="278" y="164" width="194" height="104" rx="8" fill="#fefce8" stroke="#ca8a04" stroke-width="1.5"/>
+  <text x="375" y="186" text-anchor="middle" class="hdr">2. 认知层 Workload</text>
+  <text x="294" y="208" class="sub">• 特征提取：wake/s, invol,</text>
+  <text x="294" y="224" class="sub">  run_delay, ebpf_p99, mem, net</text>
+  <text x="294" y="244" class="sub">• 过滤 Agent/守护进程自身</text>
+  <text x="294" y="260" class="sub">• 五分类：idle/io/lat/thr/mixed</text>
+
+  <!-- Brain / Planner -->
+  <rect x="504" y="164" width="206" height="104" rx="8" fill="#f5f3ff" stroke="#7c3aed" stroke-width="1.5"/>
+  <text x="607" y="186" text-anchor="middle" class="hdr">3. 决策脑 Brain / Planner</text>
+  <text x="520" y="208" class="sub">• RulePlanner（确定性默认）</text>
+  <text x="520" y="226" class="sub">• BanditPlanner（UCB1 在线学习）</text>
+  <text x="520" y="244" class="sub">• LLMPlanner（OpenAI 兼容 API）</text>
+  <text x="520" y="260" class="sub">• Safety Gate 白名单与回退保护</text>
+
+  <!-- Router / Applier -->
+  <rect x="742" y="164" width="186" height="104" rx="8" fill="#ecfdf5" stroke="#059669" stroke-width="1.5"/>
+  <text x="835" y="186" text-anchor="middle" class="hdr">4. 路由与执行 Applier</text>
+  <text x="758" y="208" class="sub">• 专家 Profile（含 fallback）</text>
+  <text x="758" y="226" class="sub">• scx 装载/卸载/防僵尸回收</text>
+  <text x="758" y="244" class="sub">• nice / affinity / cgroup 联动</text>
+  <text x="758" y="260" class="sub">• 支持 dry-run 与持续 enforce</text>
+
+  <!-- Arrows Row 1 -->
+  <line x1="246" y1="216" x2="276" y2="216" stroke="#334155" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="472" y1="216" x2="502" y2="216" stroke="#334155" stroke-width="1.8" marker-end="url(#arr)"/>
+  <line x1="710" y1="216" x2="740" y2="216" stroke="#334155" stroke-width="1.8" marker-end="url(#arr)"/>
+
+  <!-- Feedback Loop Bar -->
+  <rect x="52" y="302" width="876" height="66" rx="8" fill="#f8fafc" stroke="#059669" stroke-width="1.5"/>
+  <text x="72" y="325" class="hdr" fill="#047857">5. 自适应闭环控制器  AdaptiveLoop（测量 → 评估 → 保留 / 回滚 → 奖励反馈）</text>
+  <text x="72" y="346" class="sub">基线对照测量（latency / mixed HTTP+SQLite / throughput） → 相对收益 gain 判定（阈值 5%） → 未达阈值主动回滚基线；达标且 --keep 时保持生效</text>
+  <text x="72" y="361" class="sub">全部决策与指标写入 results/logs/loop-*.jsonl，并由 summarize.py 零依赖导出 summary.csv / summary.md / SVG 对比图</text>
+
+  <!-- Feedback arrows -->
+  <path d="M 607 302 L 607 270" stroke="#059669" stroke-width="1.8" fill="none" marker-end="url(#arr-green)"/>
+  <text x="615" y="290" class="sub" fill="#047857">reward 更新 Bandit</text>
+  <path d="M 149 302 L 149 270" stroke="#059669" stroke-width="1.6" stroke-dasharray="4,3" fill="none" marker-end="url(#arr-green)"/>
+  <text x="157" y="290" class="sub" fill="#047857">下一轮重采样</text>
+
+  <!-- Kernel zone -->
+  <rect x="28" y="420" width="924" height="134" rx="10" fill="#0f172a" stroke="#334155" stroke-width="1.5"/>
+  <rect x="44" y="410" width="225" height="20" rx="4" fill="#059669"/>
+  <text x="156" y="424" text-anchor="middle" class="tag">内核态 openEuler 6.6.0-scx</text>
+
+  <!-- Kernel boxes -->
+  <rect x="52" y="446" width="212" height="88" rx="7" fill="#1e293b" stroke="#38bdf8" stroke-width="1.3"/>
+  <text x="158" y="469" text-anchor="middle" font-size="13" font-weight="700" fill="#e0f2fe" font-family="DejaVu Sans,PingFang SC,Microsoft YaHei,sans-serif">eBPF sched_lat</text>
+  <text x="66" y="490" font-size="11" fill="#cbd5e1" font-family="DejaVu Sans,PingFang SC,Microsoft YaHei,sans-serif">• tp_btf/sched_wakeup</text>
+  <text x="66" y="507" font-size="11" fill="#cbd5e1" font-family="DejaVu Sans,PingFang SC,Microsoft YaHei,sans-serif">• tp_btf/sched_switch</text>
+  <text x="66" y="524" font-size="11" fill="#cbd5e1" font-family="DejaVu Sans,PingFang SC,Microsoft YaHei,sans-serif">• per-CPU log2 直方图</text>
+
+  <rect x="280" y="446" width="216" height="88" rx="7" fill="#1e293b" stroke="#34d399" stroke-width="1.3"/>
+  <text x="388" y="469" text-anchor="middle" font-size="13" font-weight="700" fill="#d1fae5" font-family="DejaVu Sans,PingFang SC,Microsoft YaHei,sans-serif">sched_ext / scx_agent</text>
+  <text x="294" y="490" font-size="11" fill="#cbd5e1" font-family="DejaVu Sans,PingFang SC,Microsoft YaHei,sans-serif">• BOOST_DSQ 抢占队列</text>
+  <text x="294" y="507" font-size="11" fill="#cbd5e1" font-family="DejaVu Sans,PingFang SC,Microsoft YaHei,sans-serif">• SHARED_DSQ weighted vtime</text>
+  <text x="294" y="524" font-size="11" fill="#cbd5e1" font-family="DejaVu Sans,PingFang SC,Microsoft YaHei,sans-serif">• --auto-boost 与防饥饿降级</text>
+
+  <rect x="512" y="446" width="204" height="88" rx="7" fill="#1e293b" stroke="#a78bfa" stroke-width="1.3"/>
+  <text x="614" y="469" text-anchor="middle" font-size="13" font-weight="700" fill="#ede9fe" font-family="DejaVu Sans,PingFang SC,Microsoft YaHei,sans-serif">eBPF 网络与安全 hook</text>
+  <text x="526" y="490" font-size="11" fill="#cbd5e1" font-family="DejaVu Sans,PingFang SC,Microsoft YaHei,sans-serif">• cgroup_skb 统计/drop/限速</text>
+  <text x="526" y="507" font-size="11" fill="#cbd5e1" font-family="DejaVu Sans,PingFang SC,Microsoft YaHei,sans-serif">• 802.1Q VLAN / loopback 兼容</text>
+  <text x="526" y="524" font-size="11" fill="#cbd5e1" font-family="DejaVu Sans,PingFang SC,Microsoft YaHei,sans-serif">• LSM bprm exec 拦截(MKDEV)</text>
+
+  <rect x="732" y="446" width="196" height="88" rx="7" fill="#1e293b" stroke="#fbbf24" stroke-width="1.3"/>
+  <text x="830" y="469" text-anchor="middle" font-size="13" font-weight="700" fill="#fef3c7" font-family="DejaVu Sans,PingFang SC,Microsoft YaHei,sans-serif">cgroup v1 / v2 子系统</text>
+  <text x="746" y="490" font-size="11" fill="#cbd5e1" font-family="DejaVu Sans,PingFang SC,Microsoft YaHei,sans-serif">• cpu.shares / weight / cpuset</text>
+  <text x="746" y="507" font-size="11" fill="#cbd5e1" font-family="DejaVu Sans,PingFang SC,Microsoft YaHei,sans-serif">• memory.limit / max / soft</text>
+  <text x="746" y="524" font-size="11" fill="#cbd5e1" font-family="DejaVu Sans,PingFang SC,Microsoft YaHei,sans-serif">• blkio / io.max &amp; pids.max</text>
+
+  <!-- Vertical bridges -->
+  <line x1="158" y1="444" x2="158" y2="392" stroke="#2563eb" stroke-width="1.8" marker-end="url(#arr-blue)"/>
+  <line x1="388" y1="392" x2="388" y2="444" stroke="#059669" stroke-width="1.8" marker-end="url(#arr-green)"/>
+  <line x1="614" y1="392" x2="614" y2="444" stroke="#059669" stroke-width="1.8" marker-end="url(#arr-green)"/>
+  <line x1="830" y1="392" x2="830" y2="444" stroke="#059669" stroke-width="1.8" marker-end="url(#arr-green)"/>
+  <text x="166" y="407" class="sub" fill="#1d4ed8">Unix socket STATS</text>
+  <text x="396" y="407" class="sub" fill="#047857">BPF rodata 注入</text>
+  <text x="622" y="407" class="sub" fill="#047857">Unix socket SET</text>
+  <text x="838" y="407" class="sub" fill="#047857">cgroupfs 读写</text>
+</svg>

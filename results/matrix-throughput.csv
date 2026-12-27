@@ -1,0 +1,16 @@
+bench,config,duration_sec,iterations,ops_per_sec,probe_nice,rep,scheduler,scx_args,workers
+throughput,cfs_baseline,10.02,55780000,5566697.1,0,1,none,,2
+throughput,cfs_baseline,10.02,54960000,5485965.71,0,2,none,,2
+throughput,cfs_baseline,10.02,55760000,5565552.51,0,3,none,,2
+throughput,scx_simple,10.02,55900000,5580403.89,0,1,scx_simple,,2
+throughput,scx_simple,10.02,55720000,5558532.61,0,2,scx_simple,,2
+throughput,scx_simple,10.02,55980000,5587176.87,0,3,scx_simple,,2
+throughput,scx_qmap,10.02,55740000,5562920.58,0,1,scx_qmap,,2
+throughput,scx_qmap,10.02,55740000,5561924.7,0,2,scx_qmap,,2
+throughput,scx_qmap,10.02,55620000,5552076.37,0,3,scx_qmap,,2
+throughput,scx_agent_balanced,10.02,55840000,5571663.91,0,1,scx_agent,--slice-us 3000 --auto-boost,2
+throughput,scx_agent_balanced,10.02,55960000,5586819.72,0,2,scx_agent,--slice-us 3000 --auto-boost,2
+throughput,scx_agent_balanced,10.02,56000000,5588974.06,0,3,scx_agent,--slice-us 3000 --auto-boost,2
+throughput,scx_agent_throughput,10.02,55780000,5567239.49,0,1,scx_agent,--slice-us 6000,2
+throughput,scx_agent_throughput,10.02,54880000,5477318.44,0,2,scx_agent,--slice-us 6000,2
+throughput,scx_agent_throughput,10.02,55940000,5583585.04,0,3,scx_agent,--slice-us 6000,2

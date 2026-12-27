@@ -1,7 +1,7 @@
 """轻量、可解释的 workload 分类器。
 
-不依赖模型文件，规则全部由实时指标驱动，方便在评审机器上复现；
-如果后续接入 LLM，则本模块输出的 label 会作为 planner 的先验输入。
+不依赖模型文件，规则全部由实时指标（含可选 eBPF sched_lat 指标）驱动，
+方便在不同机器上复现；输出的 label 同时作为 Rule/Bandit/LLM Planner 的上下文输入。
 """
 
 from __future__ import annotations
@@ -23,8 +23,8 @@ class Classifier:
         idle_cpu: float = 0.08,
         io_wait: float = 0.15,
         latency_wake: float = 40.0,
-        latency_delay: float = 0.8,
-        latency_invol: float = 0.25,
+        latency_delay: float = 0.3,
+        latency_invol: float = 0.15,
         throughput_cpu: float = 0.60,
     ) -> None:
         self.idle_cpu = idle_cpu
@@ -65,10 +65,13 @@ class Classifier:
         if feats.wake_rate >= self.latency_wake:
             lat_score += 0.60
             reasons["latency_sensitive"].append(f"wake/s={feats.wake_rate:.0f}")
-        if feats.run_delay_ms >= 0.3:
+        if feats.run_delay_ms >= self.latency_delay or feats.ebpf_p99_ms >= self.latency_delay:
             lat_score += 0.25
-            reasons["latency_sensitive"].append(f"run_delay={feats.run_delay_ms:.2f}ms")
-        if feats.invol_ratio >= 0.15:
+            if feats.ebpf_p99_ms >= self.latency_delay:
+                reasons["latency_sensitive"].append(f"ebpf_p99={feats.ebpf_p99_ms:.2f}ms")
+            else:
+                reasons["latency_sensitive"].append(f"run_delay={feats.run_delay_ms:.2f}ms")
+        if feats.invol_ratio >= self.latency_invol:
             lat_score += 0.10
             reasons["latency_sensitive"].append(f"invol={feats.invol_ratio:.2f}")
         if 0 < feats.target_cpu_pct < 150:

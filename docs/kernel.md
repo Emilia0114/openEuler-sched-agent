@@ -30,7 +30,7 @@ sudo reboot
 # 5) 验证
 uname -r
 grep CONFIG_SCHED_CLASS_EXT /boot/config-$(uname -r)   # y
-ls /sys/sched_ext
+ls /sys/kernel/sched_ext
 ```
 
 脚本关键改动只有三行配置：
@@ -42,7 +42,7 @@ CONFIG_LOCALVERSION="-scx"
 ```
 
 其余沿用官方 `.config`，保证行为与发行版内核一致；`CONFIG_DEBUG_INFO_BTF=y`
-必须保留，因为 scx 调度器需要 `/sys/kernel/btf/vmlinux`。
+必须保留，因为 scx 调度器及 `sched_lat` / `sec_policy` 等 eBPF 程序需要 `/sys/kernel/btf/vmlinux`。
 
 ## 3. 低内存机器的优化
 
@@ -68,10 +68,12 @@ make -j2 bzImage modules
 
 ## 5. 当前验证机
 
-- openEuler 24.03 LTS SP3（x86_64，KVM，2 vCPU）
+- openEuler 24.03 LTS SP3（x86_64，KVM，2 vCPU，1.6 GiB RAM）
 - 自编译内核：`6.6.0-scx`（源码基线 `6.6.0-145.3.39.170.oe2403sp3`；
   openEuler 内核源码树的 EXTRAVERSION 与 RPM 不同，编译后 `uname -r` 显示 `6.6.0-scx`，
   `scripts/install_kernel_scx.sh` 会自动按 `make kernelrelease` 的取值安装）
-- `CONFIG_SCHED_CLASS_EXT=y`，`/sys/sched_ext/state` 可读
-- cgroup v1（混合层级），SELinux disabled，BTF 可用
+- `CONFIG_SCHED_CLASS_EXT=y`，sysfs 路径为 `/sys/kernel/sched_ext`（`scripts/verify_sched_ext.sh`
+  与 `ScxController` 同时兼容 `/sys/kernel/sched_ext`、`/sys/sched_ext` 与 `/sys/kernel/debug/sched/ext`）
+- `CONFIG_BPF_LSM=y`，`/sys/kernel/security/lsm` 为 `lockdown,capability,yama,apparmor,bpf`
+- cgroup v1（混合层级，另有按需挂载的 `/mnt/cgroup2` 供 `cgroup_skb` 使用），SELinux disabled，BTF 可用
 - 无 cpufreq（虚拟机），因此本项目的 CPU 管控聚焦调度策略与 cgroup/权重

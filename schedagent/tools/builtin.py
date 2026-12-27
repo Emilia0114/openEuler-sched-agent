@@ -210,11 +210,16 @@ def task_set_affinity(args: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": ok, "pid": args["pid"], "cpus": args["cpus"]}
 
 
+def _load_default_profiles():
+    path = "configs/agent.toml"
+    cfg = load_config(path if os.path.isfile(path) else None)
+    return load_profiles(cfg.profiles)
+
+
 # ------------------------------------------------------------------ profile
 @tool("profile.list", "列出所有可用策略档案", category="policy", parameters=_EMPTY)
 def profile_list(_: Dict[str, Any]) -> Dict[str, Any]:
-    cfg = load_config()
-    return {"profiles": {k: v.to_dict() for k, v in load_profiles(cfg.profiles).items()}}
+    return {"profiles": {k: v.to_dict() for k, v in _load_default_profiles().items()}}
 
 
 @tool(
@@ -229,12 +234,47 @@ def profile_list(_: Dict[str, Any]) -> Dict[str, Any]:
     },
 )
 def profile_apply(args: Dict[str, Any]) -> Dict[str, Any]:
-    profiles = load_profiles(load_config().profiles)
+    profiles = _load_default_profiles()
     profile = profiles.get(args["name"])
     if profile is None:
         return {"ok": False, "error": f"未知 profile: {args['name']}"}
     applier = Applier(ScxController(), args.get("target_cgroup", ""))
     return applier.apply(profile).to_dict()
+
+
+# ------------------------------------------------------------------ eBPF 感知与决策脑
+@tool(
+    "ebpf.sched_lat",
+    "读取 eBPF sched_lat 内核级唤醒延迟直方图（avg/p50/p90/p99/max，微秒）",
+    category="sensor",
+    parameters=_EMPTY,
+)
+def ebpf_sched_lat(_: Dict[str, Any]) -> Dict[str, Any]:
+    from ..sensors.ebpf import EbpfSchedSensor
+
+    return EbpfSchedSensor().stats()
+
+
+@tool(
+    "planner.explain",
+    "查看决策脑（rule/bandit/llm）当前路由表或已学到的策略收益统计",
+    category="policy",
+    parameters={
+        "type": "object",
+        "properties": {
+            "planner": {"type": "string", "enum": ["rule", "bandit", "llm"]},
+            "state_path": {"type": "string"},
+        },
+    },
+)
+def planner_explain(args: Dict[str, Any]) -> Dict[str, Any]:
+    from ..brain.planner import create_planner
+
+    cfg = load_config("configs/agent.toml" if os.path.isfile("configs/agent.toml") else None)
+    kind = args.get("planner") or cfg.planner
+    state_path = args.get("state_path") or cfg.bandit_state_path
+    planner = create_planner(kind, Router(_load_default_profiles(), cfg.routing), Classifier(), bandit_state_path=state_path)
+    return planner.explain()
 
 
 # ------------------------------------------------------------------ 基准

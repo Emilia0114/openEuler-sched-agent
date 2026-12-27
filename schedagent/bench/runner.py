@@ -10,6 +10,7 @@ from typing import Any, Optional
 BENCHES = {
     "latency": "schedagent.bench.latency",
     "throughput": "schedagent.bench.throughput",
+    "mixed": "schedagent.bench.mixed_app",
 }
 
 
@@ -28,7 +29,7 @@ def run_bench(
         raise ValueError(f"未知 benchmark: {name}，可选 {sorted(BENCHES)}")
 
     argv = [sys.executable, "-m", module, "--duration", str(duration), "--json"]
-    if name == "latency":
+    if name in ("latency", "mixed"):
         argv += ["--period-ms", str(period_ms), "--workers", str(workers), "--hogs", str(hogs)]
         if probe_nice:
             argv += ["--probe-nice", str(probe_nice)]
@@ -50,11 +51,11 @@ def run_bench(
 def score_of(bench: Optional[dict[str, Any]]) -> tuple[float, bool]:
     """返回 (分数, 是否越大越好)。
 
-    latency 用 -p99（越小越好，取负后越大越好），throughput 用 ops_per_sec。
+    latency / mixed 用 -p99（越小越好，取负后越大越好），throughput 用 ops_per_sec。
     """
     if not bench:
         return 0.0, True
-    if bench.get("bench") == "latency":
+    if bench.get("bench") in ("latency", "mixed"):
         p99 = float(bench.get("p99_ms", 0.0))
         return -p99, True
     if bench.get("bench") == "throughput":

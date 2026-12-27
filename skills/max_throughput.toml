@@ -13,7 +13,7 @@ args = ["--slice-us", "6000"]
 tool = "bench.run"
 [skill.steps.args]
 name = "throughput"
-duration = "{{duration}}"
+duration = "{{duration|10}}"
 
 [[skill.steps]]
 tool = "scx.unload"

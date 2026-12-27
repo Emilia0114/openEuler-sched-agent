@@ -12,15 +12,22 @@ max_iterations = 1
 improvement_threshold = 0.05
 # 应用策略后的稳定时间
 settle_sec = 1.5
+# 决策脑：rule（默认确定性）/ bandit（在线学习 UCB1）/ llm（OpenAI 兼容 + Safety Gate 回退）
+planner = "rule"
+bandit_state_path = "results/bandit_state.json"
+# 是否启用 eBPF sched_lat 唤醒延迟感知器（需先启动 schedagent ebpf start）
+enable_ebpf = false
+# 策略有收益时是否保留运行（批量实验默认 false 以保证各轮独立）
+keep_best = false
 # scx 调度器可执行文件目录
 scx_bin_dir = "build/scx"
 # 日志与结果
 log_dir = "results/logs"
 result_dir = "results"
-# 基准 workload（latency / throughput，留空则只做感知闭环不做基准）
+# 基准 workload（latency / mixed / throughput，留空则只做感知闭环不做基准）
 bench = "latency"
-bench_duration_sec = 20.0
-# latency 基准的后台压力进程数（0=自动取 CPU 数）；4 个可制造稳定竞争
+bench_duration_sec = 15.0
+# latency/mixed 基准的后台压力进程数（0=自动取 CPU 数）；4 个可制造稳定竞争
 bench_hogs = 4
 # 吞吐基准的 worker 数
 bench_workers = 2
@@ -30,15 +37,19 @@ bench_workers = 2
 latency_sensitive = "latency"
 throughput_bound = "throughput"
 io_bound = "io"
-mixed = "balanced"
+mixed = "latency_auto"
 idle = "baseline"
 
 # 以下为策略参数覆盖（留空则使用代码内置默认值）
 [profiles.latency]
 scheduler = "scx_agent"
-args = ["--slice-us", "800", "--boost"]
+args = ["--slice-us", "800", "--boost", "--auto-boost"]
 task_nice = -10
 task_comm = "latprobe"
+
+[profiles.latency_auto]
+scheduler = "scx_agent"
+args = ["--slice-us", "800", "--auto-boost"]
 
 [profiles.throughput]
 scheduler = "scx_agent"
@@ -46,4 +57,4 @@ args = ["--slice-us", "6000"]
 
 [profiles.balanced]
 scheduler = "scx_agent"
-args = ["--slice-us", "3000"]
+args = ["--slice-us", "3000", "--auto-boost"]

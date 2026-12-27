@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 """eBPF LSM 安全策略 hook 的端到端自测。
 
-流程：
-  1. 准备被保护的可执行文件（/tmp/schedagent-demo/deny_target）；
-  2. 下发策略：只拒绝目标 cgroup 内进程 exec 该文件；
-  3. cgroup 内执行 -> 期望 EPERM；
-  4. cgroup 外执行 -> 期望成功；
-  5. 清除策略后 cgroup 内执行 -> 期望成功；
-  6. 读取拒绝计数。
+同时验证 tmpfs（major=0）与物理/虚拟磁盘文件系统（major>0，覆盖 s_dev MKDEV 编码）两类目标文件：
+  1. cgroup 外执行 -> 期望成功（rc=0）；
+  2. 下发策略后 cgroup 内执行 -> 期望 EPERM；
+  3. 清除策略后 cgroup 内执行 -> 期望成功（rc=0）；
+  4. 校验拒绝计数。
 
 用法： python3 scripts/test_sec_hook.py
 """
@@ -20,13 +18,17 @@ import shutil
 import socket
 import subprocess
 import sys
-import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from schedagent.extensions.hooks import ensure_cgroup2  # noqa: E402
+
 CG = os.environ.get("SCHEDAGENT_SEC_CG", "/mnt/cgroup2/secdemo")
 SOCK = "/run/schedagent-sec.sock"
 DAEMON = os.path.join(ROOT, "build/bpf/sec_policy")
-TARGET = "/tmp/schedagent-demo/deny_target"
+TARGET_TMPFS = "/tmp/schedagent-demo/deny_target"
+TARGET_DISK = "/var/tmp/schedagent-deny-disk"
 
 
 def cmd(line: str) -> dict:
@@ -55,10 +57,36 @@ def run_in_cgroup(argv: list[str], timeout: float = 5.0) -> subprocess.Completed
     return subprocess.run([sys.executable, "-c", launcher, *argv], capture_output=True, text=True, timeout=timeout)
 
 
+def test_one(target: str) -> dict:
+    shutil.copy("/bin/true", target)
+    os.chmod(target, 0o755)
+    st = os.stat(target)
+    outside = subprocess.run([target], capture_output=True, text=True)
+    set_reply = cmd(f"SET {target} {CG} 1")
+    inside = run_in_cgroup([target])
+    cmd(f"SET {target} {CG} 0")
+    inside_after = run_in_cgroup([target])
+    return {
+        "target": target,
+        "st_major": os.major(st.st_dev),
+        "st_minor": os.minor(st.st_dev),
+        "outside_rc": outside.returncode,
+        "set_policy": set_reply,
+        "inside_rc": inside.returncode,
+        "inside_err": inside.stderr.strip()[-120:],
+        "inside_after_clear_rc": inside_after.returncode,
+        "ok": (
+            outside.returncode == 0
+            and inside.returncode != 0
+            and "Permission" in inside.stderr
+            and inside_after.returncode == 0
+        ),
+    }
+
+
 def main() -> int:
+    ensure_cgroup2()
     os.makedirs("/tmp/schedagent-demo", exist_ok=True)
-    shutil.copy("/bin/true", TARGET)
-    os.chmod(TARGET, 0o755)
     os.makedirs(CG, exist_ok=True)
     if os.path.exists(SOCK):
         os.unlink(SOCK)
@@ -77,31 +105,17 @@ def main() -> int:
         daemon.kill()
         return 1
 
-    result = {}
+    result: dict = {}
     try:
-        outside = subprocess.run([TARGET], capture_output=True, text=True)
-        result["outside_rc"] = outside.returncode
-
-        set_reply = cmd(f"SET {TARGET} {CG} 1")
-        result["set_policy"] = set_reply
-        inside = run_in_cgroup([TARGET])
-        result["inside_rc"] = inside.returncode
-        result["inside_err"] = inside.stderr.strip()[-120:]
-
-        # 清除策略后可执行
-        cmd(f"SET {TARGET} {CG} 0")
-        inside2 = run_in_cgroup([TARGET])
-        result["inside_after_clear_rc"] = inside2.returncode
-
+        tmpfs_res = test_one(TARGET_TMPFS)
+        disk_res = test_one(TARGET_DISK)
         stats = cmd("STATS")
-        result["denials"] = stats.get("denials")
-        result["ok"] = (
-            result["outside_rc"] == 0
-            and result["inside_rc"] != 0
-            and "Permission" in result["inside_err"]
-            and result["inside_after_clear_rc"] == 0
-            and (result["denials"] or 0) >= 1
-        )
+        result = {
+            "tmpfs": tmpfs_res,
+            "disk": disk_res,
+            "denials": stats.get("denials"),
+            "ok": bool(tmpfs_res["ok"] and disk_res["ok"] and (stats.get("denials") or 0) >= 2),
+        }
         print("RESULT " + json.dumps(result, ensure_ascii=False))
     finally:
         try:
@@ -109,6 +123,11 @@ def main() -> int:
         except OSError:
             pass
         daemon.wait(timeout=5)
+        for path in (TARGET_DISK,):
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
 
     return 0 if result.get("ok") else 1
 

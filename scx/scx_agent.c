@@ -3,7 +3,7 @@
  * scx_agent 用户态装载器。
  *
  * 用法：
- *   scx_agent --slice-us 800 --boost
+ *   scx_agent --slice-us 800 --boost --auto-boost
  *
  * 该文件基于内核 tools/sched_ext/scx_simple.c（GPL-2.0）改写。
  */
@@ -21,10 +21,11 @@
 const char help_fmt[] =
 "scx_agent: Agent 可控的 sched_ext 调度器\n"
 "\n"
-"Usage: %s [--slice-us N] [--boost] [-v] [-h]\n"
+"Usage: %s [--slice-us N] [--boost] [--auto-boost] [-v] [-h]\n"
 "\n"
 "  --slice-us N       默认时间片（微秒，默认 3000）\n"
 "  --boost            开启高优先级队列：nice < 0（被 Agent 提升）的任务优先并抢占\n"
+"  --auto-boost       基于内核态交互特征自动提升短突发/主动睡眠任务，并带防饥饿降级\n"
 "  -v                 输出 libbpf 调试信息\n"
 "  -h                 显示帮助\n";
 
@@ -54,8 +55,8 @@ static void read_stats(struct scx_agent *skel, __u64 *stats)
 	if (!cnts)
 		return;
 
-	memset(stats, 0, sizeof(stats[0]) * 3);
-	for (idx = 0; idx < 3; idx++) {
+	memset(stats, 0, sizeof(stats[0]) * 4);
+	for (idx = 0; idx < 4; idx++) {
 		int ret = bpf_map_lookup_elem(bpf_map__fd(skel->maps.stats), &idx, cnts);
 		if (ret < 0)
 			continue;
@@ -70,13 +71,15 @@ int main(int argc, char **argv)
 	struct scx_agent *skel;
 	struct bpf_link *link;
 	__u64 ecode;
-	__u32 opt;
+	int opt;
 	unsigned long slice_us = 3000;
-		bool boost = false;
+	bool boost = false;
+	bool auto_boost = false;
 
 	static struct option long_opts[] = {
 		{"slice-us", required_argument, NULL, 's'},
 		{"boost", no_argument, NULL, 'b'},
+		{"auto-boost", no_argument, NULL, 'a'},
 		{"verbose", no_argument, NULL, 'v'},
 		{"help", no_argument, NULL, 'h'},
 		{NULL, 0, NULL, 0},
@@ -87,15 +90,22 @@ int main(int argc, char **argv)
 	signal(SIGTERM, sigint_handler);
 
 restart:
+	optind = 1;
+	slice_us = 3000;
+	boost = false;
+	auto_boost = false;
 	skel = SCX_OPS_OPEN(agent_ops, scx_agent);
 
-	while ((opt = getopt_long(argc, argv, "s:bvh", long_opts, NULL)) != -1) {
+	while ((opt = getopt_long(argc, argv, "s:bavh", long_opts, NULL)) != -1) {
 		switch (opt) {
 		case 's':
 			slice_us = strtoul(optarg, NULL, 0);
 			break;
 		case 'b':
 			boost = true;
+			break;
+		case 'a':
+			auto_boost = true;
 			break;
 		case 'v':
 			verbose = true;
@@ -113,16 +123,18 @@ restart:
 
 	skel->rodata->slice_ns = (__u64)slice_us * 1000ULL;
 	skel->rodata->boost = boost;
+	skel->rodata->auto_boost = auto_boost;
 
 	SCX_OPS_LOAD(skel, agent_ops, scx_agent, uei);
 	link = SCX_OPS_ATTACH(skel, agent_ops, scx_agent);
 
 	while (!exit_req && !UEI_EXITED(skel, uei)) {
-		__u64 stats[3];
+		__u64 stats[4];
 
 		read_stats(skel, stats);
-		printf("local=%llu shared=%llu boosted=%llu slice_us=%lu boost=%d\n",
-		       stats[0], stats[1], stats[2], slice_us, boost ? 1 : 0);
+		printf("local=%llu shared=%llu boosted=%llu demoted=%llu slice_us=%lu boost=%d auto_boost=%d\n",
+		       stats[0], stats[1], stats[2], stats[3],
+		       slice_us, boost ? 1 : 0, auto_boost ? 1 : 0);
 		fflush(stdout);
 		sleep(1);
 	}

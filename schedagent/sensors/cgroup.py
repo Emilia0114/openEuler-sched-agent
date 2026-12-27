@@ -204,17 +204,14 @@ class Cgroup:
         }
 
     def set_io_throttle(self, path: str, device: str, read_bps: int = 0, write_bps: int = 0) -> bool:
-        """cgroup v1: blkio.throttle.read_bps_device/write_bps_device，device 形如 253:2。"""
+        """cgroup v1: blkio.throttle.read_bps_device/write_bps_device，device 形如 253:0。"""
         raw = resolve_cgroup(path)
         ok = True
         if self.version == 2:
-            # v2 使用 io.max: "<dev> rbps=<n> wbps=<n>"
-            parts = [device]
-            if read_bps:
-                parts.append(f"rbps={read_bps}")
-            if write_bps:
-                parts.append(f"wbps={write_bps}")
-            return write_text(os.path.join(raw, "io.max"), " ".join(parts))
+            # v2 使用 io.max: "<dev> rbps=<n|max> wbps=<n|max>"
+            rbps = str(read_bps) if read_bps else "max"
+            wbps = str(write_bps) if write_bps else "max"
+            return write_text(os.path.join(raw, "io.max"), f"{device} rbps={rbps} wbps={wbps}")
         if read_bps:
             ok = write_text(os.path.join(raw, "blkio.throttle.read_bps_device"), f"{device} {read_bps}") and ok
         if write_bps:
@@ -233,7 +230,15 @@ class Cgroup:
         total = 0
         for line in text.splitlines():
             parts = line.split()
-            if len(parts) >= 3 and parts[0][0].isdigit():
+            if not parts or not parts[0][0].isdigit():
+                continue
+            if any("=" in p for p in parts[1:]):
+                # cgroup v2 io.stat: "253:0 rbytes=123 wbytes=456 rios=1 wios=2"
+                for token in parts[1:]:
+                    k, sep, v = token.partition("=")
+                    if sep and k in ("rbytes", "wbytes") and v.isdigit():
+                        total += int(v)
+            elif len(parts) >= 3:
                 try:
                     total += int(parts[2])
                 except (ValueError, IndexError):

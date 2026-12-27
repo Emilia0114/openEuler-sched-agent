@@ -9,9 +9,9 @@ tool = "system.status"
 [[skill.steps]]
 tool = "sensor.snapshot"
 [skill.steps.args]
-target_cgroup = "{{cgroup}}"
+target_cgroup = "{{cgroup|}}"
 
 [[skill.steps]]
 tool = "workload.classify"
 [skill.steps.args]
-target_cgroup = "{{cgroup}}"
+target_cgroup = "{{cgroup|}}"

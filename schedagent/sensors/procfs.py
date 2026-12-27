@@ -137,15 +137,19 @@ class Procfs:
         wait_ns = _num(schedstat[1]) if len(schedstat) > 1 else 0.0
 
         cgroup = ""
+        v2_cgroup = ""
         for line in read_text(f"/proc/{pid}/cgroup").splitlines():
             parts = line.split(":", 2)
             if len(parts) != 3:
                 continue
             controllers, path = parts[1], parts[2].strip()
-            if parts[0] == "0" or "cpu" in controllers.split(","):
+            if "cpu" in controllers.split(","):
                 cgroup = path
-                if parts[0] == "0":
-                    break
+                break
+            if parts[0] == "0":
+                v2_cgroup = path
+        if not cgroup:
+            cgroup = v2_cgroup
 
         return {
             "pid": pid,

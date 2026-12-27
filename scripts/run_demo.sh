@@ -2,7 +2,7 @@
 # 一键演示：环境自检 -> 构建检查 -> 创建 cgroup -> 运行自适应闭环。
 #
 # 用法：
-#   sudo bash scripts/run_demo.sh [latency|throughput]
+#   sudo bash scripts/run_demo.sh [latency|mixed|throughput]
 set -euo pipefail
 
 BENCH=${1:-latency}

@@ -91,12 +91,11 @@ class Phase:
         try:
             s.connect(("127.0.0.1", 9000))
             while not self.stop.is_set():
-                try:
-                    s.sendall(payload)
-                    with self.bulk_lock:
-                        self.bulk_bytes += len(payload)
-                except OSError:
-                    break
+                s.sendall(payload)
+                with self.bulk_lock:
+                    self.bulk_bytes += len(payload)
+        except OSError:
+            pass
         finally:
             s.close()
 
@@ -107,13 +106,12 @@ class Phase:
             s.connect(("127.0.0.1", 9001))
             while not self.stop.is_set():
                 t0 = time.perf_counter()
-                try:
-                    s.sendall(b"ping")
-                    if s.recv(16):
-                        self.rtts.append((time.perf_counter() - t0) * 1000)
-                except OSError:
-                    break
+                s.sendall(b"ping")
+                if s.recv(16):
+                    self.rtts.append((time.perf_counter() - t0) * 1000)
                 time.sleep(0.01)
+        except OSError:
+            pass
         finally:
             s.close()
 

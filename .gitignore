@@ -4,12 +4,13 @@ build/
 dist/
 *.egg-info/
 .venv/
-results/logs/*.jsonl
 results/logs/*.out
 results/logs/agent.log
 !results/logs/.gitkeep
+!results/logs/loop-*.jsonl
 !results/summary.md
 !results/summary.csv
+!results/*.svg
 *.o
 *.bpf.o
 *.skel.h

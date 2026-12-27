@@ -125,6 +125,14 @@ def cmd_run(args: argparse.Namespace) -> int:
         cfg.bench = args.bench
     if args.duration:
         cfg.bench_duration_sec = args.duration
+    if args.planner:
+        cfg.planner = args.planner
+    if args.keep:
+        cfg.keep_best = True
+    if args.dry_run:
+        cfg.dry_run = True
+    if args.ebpf:
+        cfg.enable_ebpf = True
     cfg.log_dir = resolve_path(cfg.log_dir)
     setup_logging("INFO", os.path.join(cfg.log_dir, "agent.log"))
 
@@ -134,8 +142,10 @@ def cmd_run(args: argparse.Namespace) -> int:
     summary = [
         {
             "iteration": r.iteration,
+            "planner": loop.planner.name,
             "class": r.classification.label,
-            "profile": r.applied.scheduler,
+            "profile": r.applied.details.get("profile", r.applied.scheduler),
+            "scheduler": r.applied.scheduler,
             "applied_ok": r.applied.ok,
             "score_before": r.score_before,
             "score_after": r.score_after,
@@ -164,6 +174,31 @@ def cmd_skill(args: argparse.Namespace) -> int:
         key, _, value = item.partition("=")
         params[key] = value
     _print({"skill": skill.name, "results": run_skill(skill, params, dry_run=args.dry_run)})
+    return 0
+
+
+def cmd_ebpf(args: argparse.Namespace) -> int:
+    """eBPF 内核级唤醒延迟感知器（sched_lat）。"""
+    from .sensors.ebpf import EbpfSchedSensor
+
+    sensor = EbpfSchedSensor()
+    sub = args.ebpf_action
+    if sub == "start":
+        res = sensor.ensure()
+        _print(res)
+        return 0 if res.get("ok") else 1
+    if sub == "stats":
+        res = sensor.stats()
+        _print(res)
+        return 0 if res.get("ok") else 1
+    if sub == "reset":
+        res = sensor.reset()
+        _print(res)
+        return 0 if res.get("ok") else 1
+    if sub == "stop":
+        _print(sensor.stop())
+        return 0
+    _print(sensor.status())
     return 0
 
 
@@ -267,15 +302,18 @@ def cmd_ext(args: argparse.Namespace) -> int:
         return 0
 
     if action == "demo":
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
         scripts = [
             "scripts/test_net_hook.py",
             "scripts/test_sec_hook.py",
             "scripts/test_mem_control.py",
             "scripts/test_io_control.py",
+            "scripts/ext_adaptive_demo.py",
         ]
         results = {}
         for script in scripts:
-            proc = subprocess.run([sys.executable, script], capture_output=True, text=True, timeout=300)
+            full = os.path.join(root, script)
+            proc = subprocess.run([sys.executable, full], capture_output=True, text=True, timeout=300)
             line = next((x[7:] for x in proc.stdout.splitlines() if x.startswith("RESULT ")), "")
             results[os.path.basename(script)] = {
                 "rc": proc.returncode,
@@ -338,9 +376,21 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--config", default="configs/agent.toml")
     p.add_argument("--cgroup", default="")
     p.add_argument("--bench", default="", choices=["", *sorted(BENCHES)])
-    p.add_argument("--iterations", type=int, default=1)
+    p.add_argument("--iterations", type=int, default=0, help="0 表示沿用配置文件 max_iterations")
     p.add_argument("--duration", type=float, default=0.0)
+    p.add_argument("--planner", default="", choices=["", "rule", "bandit", "llm"])
+    p.add_argument("--keep", action="store_true", help="策略有收益时保持生效，不在轮末卸载")
+    p.add_argument("--dry-run", action="store_true", help="只感知与决策，不修改系统状态")
+    p.add_argument("--ebpf", action="store_true", help="启用 eBPF sched_lat 唤醒延迟指标")
     p.set_defaults(func=cmd_run)
+
+    p = sub.add_parser("ebpf", help="eBPF sched_lat 唤醒延迟感知器")
+    ebsub = p.add_subparsers(dest="ebpf_action", required=True)
+    ebsub.add_parser("status").set_defaults(func=cmd_ebpf)
+    ebsub.add_parser("start").set_defaults(func=cmd_ebpf)
+    ebsub.add_parser("stats").set_defaults(func=cmd_ebpf)
+    ebsub.add_parser("reset").set_defaults(func=cmd_ebpf)
+    ebsub.add_parser("stop").set_defaults(func=cmd_ebpf)
 
     p = sub.add_parser("skill", help="Skill 组合能力")
     add = p.add_subparsers(dest="action", required=True)

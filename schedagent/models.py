@@ -111,6 +111,11 @@ class Features(Serializable):
     threads: int = 0
     target_cpu_pct: float = 0.0
     active_tasks: int = 0
+    ebpf_p99_ms: float = 0.0
+    ebpf_wakeups: int = 0
+    mem_usage_ratio: float = 0.0
+    net_hot_port: int = 0
+    net_hot_bytes: int = 0
 
 
 @dataclass
@@ -132,6 +137,12 @@ class Profile(Serializable):
     task_nice: Optional[int] = None
     task_affinity: str = ""
     task_comm: str = ""              # 只对 comm 前缀匹配的任务生效（如 latprobe）
+    net_action: str = ""             # 可选多资源策略：monitor / drop / throttle
+    net_port: int = 0
+    net_rate_bps: int = 0
+    mem_limit_mb: Optional[int] = None
+    io_device: str = ""
+    io_write_bps: int = 0
     applies_to: list[str] = field(default_factory=list)
 
 

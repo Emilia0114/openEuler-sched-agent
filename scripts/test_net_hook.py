@@ -21,6 +21,10 @@ import sys
 import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+from schedagent.extensions.hooks import ensure_cgroup2  # noqa: E402
+
 CG = os.environ.get("SCHEDAGENT_NET_CG", "/mnt/cgroup2/netdemo")
 SOCK = "/run/schedagent-net.sock"
 DAEMON = os.path.join(ROOT, "build/bpf/net_policy")
@@ -115,6 +119,7 @@ def throughput(port: int, size: int = 2 * 1024 * 1024) -> float:
 
 
 def main() -> int:
+    ensure_cgroup2()
     os.makedirs(CG, exist_ok=True)
     os.makedirs("/run", exist_ok=True)
     if os.path.exists(SOCK):

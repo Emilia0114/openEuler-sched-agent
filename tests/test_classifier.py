@@ -46,6 +46,19 @@ class TestClassifier(unittest.TestCase):
         self.assertGreaterEqual(cls.confidence, 0.0)
         self.assertLessEqual(cls.confidence, 1.0)
 
+    def test_custom_thresholds_are_respected(self):
+        strict = Classifier(latency_delay=5.0, latency_invol=0.9)
+        feats = Features(cpu_util=0.5, wake_rate=10, run_delay_ms=1.0, invol_ratio=0.5, active_tasks=1)
+        cls = strict.classify(feats)
+        self.assertNotIn("run_delay=", cls.reason)
+        self.assertNotIn("invol=", cls.reason)
+
+    def test_ebpf_p99_contributes_to_latency(self):
+        feats = Features(cpu_util=0.6, wake_rate=50, ebpf_p99_ms=2.0, active_tasks=2)
+        cls = self.clf.classify(feats)
+        self.assertEqual(cls.label, "latency_sensitive")
+        self.assertIn("ebpf_p99=", cls.reason)
+
 
 if __name__ == "__main__":
     unittest.main()

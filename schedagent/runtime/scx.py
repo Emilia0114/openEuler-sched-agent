@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import signal
+import subprocess
 import time
 from typing import Iterable, Optional
 
@@ -28,6 +29,7 @@ class ScxController:
     def __init__(self, bin_dir: str = "build/scx", pidfile: str = PIDFILE) -> None:
         self.bin_dir = bin_dir
         self.pidfile = pidfile
+        self._proc: Optional[subprocess.Popen] = None
 
     # ------------------------------------------------------------ 探测
     @property
@@ -143,17 +145,15 @@ class ScxController:
         if not binary:
             return ApplyResult(ok=False, scheduler=name, error=f"找不到调度器可执行文件: {name}")
 
-        import subprocess
-
         try:
-            log = open("/tmp/schedagent-scx.log", "ab")
-            proc = subprocess.Popen(
-                [binary, *args],
-                stdout=log,
-                stderr=subprocess.STDOUT,
-                stdin=subprocess.DEVNULL,
-                start_new_session=detach,
-            )
+            with open("/tmp/schedagent-scx.log", "ab") as log:
+                proc = subprocess.Popen(
+                    [binary, *args],
+                    stdout=log,
+                    stderr=subprocess.STDOUT,
+                    stdin=subprocess.DEVNULL,
+                    start_new_session=detach,
+                )
         except OSError as exc:
             return ApplyResult(ok=False, scheduler=name, error=f"启动失败: {exc}")
 
@@ -173,8 +173,14 @@ class ScxController:
 
         if state != "enabled":
             proc.terminate()
+            try:
+                proc.wait(timeout=3.0)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.wait(timeout=1.0)
             return ApplyResult(ok=False, scheduler=name, error=f"sched_ext 未进入 enabled 状态（当前 {state!r}）")
 
+        self._proc = proc
         with open(self.pidfile, "w", encoding="utf-8") as fh:
             fh.write(str(proc.pid))
         return ApplyResult(
@@ -183,25 +189,62 @@ class ScxController:
             details={"pid": proc.pid, "binary": binary, "args": args, "state": state},
         )
 
+    @staticmethod
+    def _pid_alive(pid: int) -> bool:
+        """判断进程是否存活且非僵尸状态（避免同进程未 wait 时白等超时）。"""
+        stat_path = f"/proc/{pid}/stat"
+        if not os.path.exists(stat_path):
+            return False
+        raw = read_text(stat_path)
+        rparen = raw.rfind(")")
+        if rparen >= 0:
+            fields = raw[rparen + 2 :].split()
+            if fields and fields[0] == "Z":
+                return False
+        return True
+
     def unload(self, timeout: float = 8.0) -> ApplyResult:
         pid = self.running_pid()
+        if not pid and self._proc is not None and self._proc.poll() is None:
+            pid = self._proc.pid
         if not pid:
+            self._proc = None
             return ApplyResult(ok=True, details={"note": "没有正在运行的调度器"})
         try:
             os.kill(pid, signal.SIGTERM)
         except OSError as exc:
+            if not self._pid_alive(pid):
+                if self._proc is not None and self._proc.pid == pid:
+                    self._proc.poll()
+                    self._proc = None
+                try:
+                    os.unlink(self.pidfile)
+                except OSError:
+                    pass
+                return ApplyResult(ok=True, details={"stopped_pid": pid, "note": "进程已退出"})
             return ApplyResult(ok=False, error=f"发送 SIGTERM 失败: {exc}")
 
-        deadline = time.time() + timeout
-        while time.time() < deadline:
-            if not os.path.isdir(f"/proc/{pid}"):
-                break
-            time.sleep(0.1)
-        else:
+        if self._proc is not None and self._proc.pid == pid:
             try:
-                os.kill(pid, signal.SIGKILL)
-            except OSError:
-                pass
+                self._proc.wait(timeout=timeout)
+            except subprocess.TimeoutExpired:
+                try:
+                    self._proc.kill()
+                    self._proc.wait(timeout=2.0)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+            self._proc = None
+        else:
+            deadline = time.time() + timeout
+            while time.time() < deadline:
+                if not self._pid_alive(pid):
+                    break
+                time.sleep(0.1)
+            else:
+                try:
+                    os.kill(pid, signal.SIGKILL)
+                except OSError:
+                    pass
 
         try:
             os.unlink(self.pidfile)

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterable, Optional
 
@@ -21,11 +22,19 @@ class Skill:
     steps: list[Dict[str, Any]] = field(default_factory=list)
 
 
+_VAR_RE = re.compile(r"\{\{\s*([a-zA-Z0-9_]+)(?:\|([^}]*))?\s*\}\}")
+
+
 def _substitute(value: Any, params: Dict[str, Any]) -> Any:
     if isinstance(value, str):
-        for key, val in params.items():
-            value = value.replace("{{" + key + "}}", str(val))
-        return value
+        def _repl(match: re.Match[str]) -> str:
+            key = match.group(1)
+            default = match.group(2) if match.group(2) is not None else ""
+            if key in params:
+                return str(params[key])
+            return default
+
+        return _VAR_RE.sub(_repl, value)
     if isinstance(value, list):
         return [_substitute(v, params) for v in value]
     if isinstance(value, dict):

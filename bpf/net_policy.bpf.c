@@ -164,12 +164,13 @@ static __always_inline int handle(struct __sk_buff *skb, int ingress)
 			return 1;
 		proto = bpf_ntohs(eth->h_proto);
 		if (proto == ETH_P_8021Q) {
-			__u16 *vlan;
+			__u16 *vlan_proto;
 
 			if ((void *)eth + off + 4 > end)
 				return 1;
-			vlan = (void *)eth + off;
-			proto = bpf_ntohs(*vlan) & 0x0fff;
+			/* 802.1Q 前 2 字节为 TCI(PCP/DEI/VID)，后 2 字节为内层 EtherType */
+			vlan_proto = (void *)eth + off + 2;
+			proto = bpf_ntohs(*vlan_proto);
 			off += 4;
 		}
 		if (proto != ETH_P_IP)

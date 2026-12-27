@@ -1,34 +1,60 @@
-"""执行层：把 Profile 落地为对系统/进程/调度器的实际操作，并支持回滚。"""
+"""执行层：把 Profile 落地为对系统/进程/调度器/多资源 hook 的实际操作，并支持回滚。"""
 
 from __future__ import annotations
 
 import os
 from typing import Optional
 
-from ..models import ApplyResult, Profile, Snapshot
-from ..runtime.scx import ScxController
-from ..runtime import tasks as task_ops
-from ..sensors.cgroup import Cgroup, resolve_cgroup
 from ..log import get_logger
+from ..models import ApplyResult, Profile, Snapshot
+from ..runtime import tasks as task_ops
+from ..runtime.scx import ScxController
+from ..sensors.cgroup import Cgroup, resolve_cgroup, same_cgroup
 
 log = get_logger("apply")
 
 
 class Applier:
-    """应用 profile；记录上一个 profile 以便回滚。"""
+    """应用 profile；记录上一个 profile 以便回滚，支持 dry-run 与多资源联合执行。"""
 
-    def __init__(self, scx: ScxController, target_cgroup: str = "") -> None:
+    def __init__(
+        self,
+        scx: ScxController,
+        target_cgroup: str = "",
+        *,
+        net_cgroup: str = "",
+        mem_cgroup: str = "",
+        io_cgroup: str = "",
+    ) -> None:
         self.scx = scx
         self.target_cgroup = resolve_cgroup(target_cgroup) if target_cgroup else ""
-        self.target_key = os.path.realpath(self.target_cgroup) if self.target_cgroup else ""
+        self.net_cgroup = net_cgroup
+        self.mem_cgroup = mem_cgroup
+        self.io_cgroup = io_cgroup
         self.cgroup = Cgroup()
         self.current: Optional[Profile] = None
         self._touched_pids: set[int] = set()
 
     # ------------------------------------------------------------ 应用
-    def apply(self, profile: Profile, snapshot: Snapshot | None = None) -> ApplyResult:
-        details: dict = {"profile": profile.name}
+    def apply(self, profile: Profile, snapshot: Snapshot | None = None, *, dry_run: bool = False) -> ApplyResult:
+        details: dict = {"profile": profile.name, "args": list(profile.args)}
         errors: list[str] = []
+
+        if dry_run:
+            details["dry_run"] = True
+            details["would_set_nice"] = profile.task_nice
+            if profile.net_action:
+                details["would_set_net"] = {
+                    "action": profile.net_action,
+                    "port": profile.net_port,
+                    "rate_bps": profile.net_rate_bps,
+                }
+            if profile.mem_limit_mb is not None:
+                details["would_set_mem_mb"] = profile.mem_limit_mb
+            if profile.io_device:
+                details["would_set_io"] = {"device": profile.io_device, "write_bps": profile.io_write_bps}
+            log.info("dry-run apply %s detail=%s", profile.name, details)
+            return ApplyResult(ok=True, scheduler=profile.scheduler, details=details)
 
         # 记录当前 profile，使 enforce() 能按新 profile 的过滤条件执行
         self.current = profile
@@ -43,7 +69,7 @@ class Applier:
             res = self.scx.unload()
             details["scx"] = res.to_dict()
 
-        # 2) cgroup 调整
+        # 2) cgroup CPU 调整
         if self.target_cgroup:
             if profile.cgroup_shares is not None:
                 ok = self.cgroup.set_shares(self.target_cgroup, profile.cgroup_shares)
@@ -69,6 +95,37 @@ class Applier:
                     changed += 1
             details["affinity"] = {"cpus": profile.task_affinity, "changed": changed}
 
+        # 4) 多资源联合管控（可选：eBPF 网络 / cgroup 内存 / cgroup IO）
+        if profile.net_action and self.net_cgroup:
+            try:
+                from ..extensions.hooks import NetPolicyHook
+
+                hook = NetPolicyHook()
+                net_res = hook.set_policy(
+                    self.net_cgroup,
+                    profile.net_action,
+                    profile.net_port,
+                    profile.net_rate_bps,
+                )
+                details["net_policy"] = net_res
+                if not net_res.get("ok"):
+                    errors.append("设置网络策略失败")
+            except Exception as exc:
+                details["net_policy"] = {"ok": False, "error": str(exc)}
+                errors.append(f"网络策略异常: {exc}")
+
+        if profile.mem_limit_mb is not None and self.mem_cgroup:
+            ok = self.cgroup.set_memory_limit(self.mem_cgroup, int(profile.mem_limit_mb) * 1024 * 1024)
+            details["mem_limit_mb"] = {"value": profile.mem_limit_mb, "ok": ok}
+            if not ok:
+                errors.append("设置内存限制失败")
+
+        if profile.io_device and self.io_cgroup:
+            ok = self.cgroup.set_io_throttle(self.io_cgroup, profile.io_device, write_bps=profile.io_write_bps)
+            details["io_throttle"] = {"device": profile.io_device, "write_bps": profile.io_write_bps, "ok": ok}
+            if not ok:
+                errors.append("设置 IO 限速失败")
+
         self._touched_pids.update(pids)
         ok = not errors
         result = ApplyResult(ok=ok, scheduler=profile.scheduler, details=details, error="; ".join(errors))
@@ -84,7 +141,7 @@ class Applier:
                 restored += 1
         self._touched_pids.clear()
         self.current = None
-        return ApplyResult(ok=res.ok, scheduler="none", details={"scx": res.to_dict(), "nices": restored})
+        return ApplyResult(ok=res.ok, scheduler="none", details={"profile": "baseline", "scx": res.to_dict(), "nices": restored})
 
     def rollback(self, previous: Optional[Profile]) -> ApplyResult:
         if previous is not None:
@@ -112,6 +169,7 @@ class Applier:
                 nice_changed += 1
             if profile.task_affinity and task_ops.set_affinity(pid, profile.task_affinity):
                 aff_changed += 1
+        self._touched_pids.update(pids)
         return {"pids": len(pids), "nice_changed": nice_changed, "affinity_changed": aff_changed}
 
     # ------------------------------------------------------------ 辅助
@@ -123,10 +181,6 @@ class Applier:
         for task in snapshot.tasks:
             if prefix and not task.comm.startswith(prefix):
                 continue
-            if not self.target_key:
-                pids.append(task.pid)
-                continue
-            cg = resolve_cgroup(task.cgroup) if task.cgroup else ""
-            if cg and os.path.realpath(cg).startswith(self.target_key):
+            if not self.target_cgroup or same_cgroup(task.cgroup, self.target_cgroup):
                 pids.append(task.pid)
         return pids
